@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
-import { LogOut, Plus, Wallet } from "lucide-react";
+import { LogOut, Wallet } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { cerrarSesion } from "../(auth)/actions";
-import { BottomNav, BottomNavFallback, SideNav, SideNavFallback } from "./nav";
+import { AnotarLateral, AnotarLateralFallback, BottomNav, BottomNavFallback, SideNav, SideNavFallback } from "./nav";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -16,13 +16,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           </span>
           Finanzas
         </Link>
-        <Link
-          href="/pagos/nuevo"
-          className="flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-accent px-4 text-sm font-medium text-accent-foreground"
-        >
-          <Plus className="size-4.5" aria-hidden />
-          Registrar pago
-        </Link>
+        <Suspense fallback={<AnotarLateralFallback />}>
+          <AnotarLateral />
+        </Suspense>
         <Suspense fallback={<SideNavFallback />}>
           <SideNav />
         </Suspense>
@@ -33,8 +29,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0">
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] md:px-8 md:pt-8 lg:px-10">
+      <div className="flex min-w-0 flex-1 flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-[max(1rem,env(safe-area-inset-top))] md:px-8 md:pt-8 lg:px-10">
           {children}
         </main>
       </div>
@@ -50,10 +46,10 @@ async function UserMenu() {
   const user = await getCurrentUser();
   return (
     <div className="flex items-center gap-2 px-2">
-      <div className="min-w-0 flex-1">
+      <Link href="/perfil" className="min-w-0 flex-1 rounded-lg hover:text-accent">
         <p className="truncate text-sm font-medium">{user.nombre}</p>
         <p className="truncate text-xs text-muted">{user.email}</p>
-      </div>
+      </Link>
       <form action={cerrarSesion}>
         <button
           type="submit"

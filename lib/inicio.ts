@@ -1,20 +1,18 @@
 import { z } from "zod";
 
 // Tarjetas del inicio que cada usuario puede mostrar, ocultar y ordenar.
-// `ancho` es cuántas columnas ocupa en escritorio (de 4).
 
 export const TARJETAS = {
-  dinero: { nombre: "Dinero libre", descripcion: "Lo que tienes sin separar para metas", ancho: 1 },
-  sueldo: { nombre: "Tu sueldo", descripcion: "Lo que te deben y tu próximo pago", ancho: 2 },
+  dinero: { nombre: "Dinero libre", descripcion: "Lo que tienes sin separar para metas" },
+  sueldo: { nombre: "Tu sueldo", descripcion: "Lo que te deben y tu próximo pago" },
   ahorros: {
     nombre: "Ahorros",
     descripcion: "Lo que juntas aparte, como PEYA o detracciones. Solo sale si tienes alguna cuenta",
-    ancho: 2,
   },
-  deudas: { nombre: "Deudas", descripcion: "Lo que debes y lo que te deben", ancho: 1 },
-  proyeccion: { nombre: "Proyección", descripcion: "Cuánto te sobraría o faltaría para tus metas", ancho: 1 },
-  metas: { nombre: "Metas", descripcion: "El avance de lo que quieres comprar o pagar", ancho: 2 },
-  pagos: { nombre: "Últimos pagos", descripcion: "Lo último que pagaste", ancho: 2 },
+  deudas: { nombre: "Deudas", descripcion: "Lo que debes y lo que te deben" },
+  proyeccion: { nombre: "Proyección", descripcion: "Cuánto te sobraría o faltaría para tus metas" },
+  metas: { nombre: "Metas", descripcion: "El avance de lo que quieres comprar o pagar" },
+  pagos: { nombre: "Últimos pagos", descripcion: "Lo último que pagaste" },
 } as const;
 
 export type Tarjeta = keyof typeof TARJETAS;
@@ -70,26 +68,4 @@ export function normalizarConfigInicio(valor: unknown): ConfigInicio {
     metasCantidad: CANTIDADES_METAS.includes(v.metasCantidad ?? -1) ? v.metasCantidad! : CONFIG_INICIO_DEFECTO.metasCantidad,
     pagosCantidad: CANTIDADES_PAGOS.includes(v.pagosCantidad ?? -1) ? v.pagosCantidad! : CONFIG_INICIO_DEFECTO.pagosCantidad,
   };
-}
-
-// Reparte las tarjetas en filas de 4 columnas respetando el orden: si la siguiente no entra en la
-// fila, la última de la fila se estira hasta el borde para no dejar huecos.
-export function acomodarFilas(tarjetas: Tarjeta[]) {
-  const filas: { tarjeta: Tarjeta; columnas: number }[][] = [[]];
-  let usadas = 0;
-  for (const tarjeta of tarjetas) {
-    const columnas = TARJETAS[tarjeta].ancho;
-    const fila = filas.at(-1)!;
-    if (usadas + columnas > 4) {
-      fila.at(-1)!.columnas += 4 - usadas;
-      filas.push([{ tarjeta, columnas }]);
-      usadas = columnas;
-    } else {
-      fila.push({ tarjeta, columnas });
-      usadas += columnas;
-    }
-  }
-  const ultima = filas.at(-1)!.at(-1);
-  if (ultima) ultima.columnas += 4 - usadas;
-  return filas.flat();
 }

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { CategoriaIcono, ICONOS_META } from "@/components/categoria-icono";
 import { useFormAction } from "@/components/use-form-action";
+import { BarraGuardar } from "@/components/action-bar";
 import { Alert, Button, Card, Field, MoneyInput, cx } from "@/components/ui";
 import type { FormState } from "@/lib/validacion";
 
@@ -101,9 +102,11 @@ export function MetaForm({
 
         {state.error && <Alert>{state.error}</Alert>}
 
-        <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full">
-          {pending ? "Guardando…" : modo === "crear" ? "Crear meta" : "Guardar cambios"}
-        </Button>
+        <BarraGuardar>
+          <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full">
+            {pending ? "Guardando…" : modo === "crear" ? "Crear meta" : "Guardar cambios"}
+          </Button>
+        </BarraGuardar>
       </div>
     </form>
   );

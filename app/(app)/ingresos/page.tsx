@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Banknote, ChevronRight, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, cx } from "@/components/ui";
@@ -9,12 +10,18 @@ import { formatSoles, nombreMes } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Ingresos" };
 
-export default function IngresosPage() {
+export default function IngresosPage({ searchParams }: PageProps<"/ingresos">) {
   return (
     <div className="flex flex-col gap-4 pb-6">
       <PageHeader
         title="Ingresos"
         subtitle="Tu sueldo y lo que te falta cobrar"
+        mobileBack={{ href: "/mas", label: "Mi plata" }}
+        mobileAction={
+          <Link href="/ingresos/nuevo" aria-label="Nuevo ingreso" className="flex size-11 items-center justify-center">
+            <Plus className="size-6" aria-hidden />
+          </Link>
+        }
         action={
           <Link
             href="/ingresos/nuevo"
@@ -26,14 +33,17 @@ export default function IngresosPage() {
         }
       />
       <Suspense fallback={<div className="h-48 animate-pulse rounded-2xl bg-surface-muted" />}>
-        <Lista />
+        <Lista searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Lista() {
-  const ingresos = await getIngresos();
+async function Lista({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [ingresos, sp] = await Promise.all([getIngresos(), searchParams]);
+  // Desde "Anotar": con un solo ingreso va directo a registrar el cobro; con varios, eliges cuál.
+  const cobrar = sp.cobrar === "1";
+  if (cobrar && ingresos.length === 1) redirect(`/ingresos/${ingresos[0].id}/cobro`);
 
   if (ingresos.length === 0) {
     return (
@@ -54,10 +64,11 @@ async function Lista() {
 
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+      {cobrar && <p className="font-medium lg:col-span-2">¿Cuál te pagaron?</p>}
       {ingresos.map((i) => {
         const actual = i.meses.find((m) => m.actual);
         return (
-          <Link key={i.id} href={`/ingresos/${i.id}`} className="active:scale-[0.99]">
+          <Link key={i.id} href={`/ingresos/${i.id}${cobrar ? "/cobro" : ""}`} className="active:scale-[0.99]">
             <Card className="flex flex-col gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">

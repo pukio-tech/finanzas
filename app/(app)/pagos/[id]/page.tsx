@@ -2,25 +2,18 @@ import { Soles } from "@/components/soles";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ExternalLink, FileText, Pencil, Trash2 } from "lucide-react";
+import { ExternalLink, FileText, Trash2 } from "lucide-react";
 import { CategoriaIcono } from "@/components/categoria-icono";
 import { ConfirmButton } from "@/components/confirm-button";
+import { MenuAcciones, itemMenu } from "@/components/menu-acciones";
 import { PageHeader } from "@/components/page-header";
 import { Card } from "@/components/ui";
 import { getPago } from "@/lib/data";
 import { formatFecha, formatSoles } from "@/lib/format";
+import { METODOS } from "@/lib/metodos";
 import { eliminarPago } from "../actions";
 
 export const metadata: Metadata = { title: "Pago" };
-
-const METODO: Record<string, string> = {
-  EFECTIVO: "Efectivo",
-  YAPE: "Yape",
-  PLIN: "Plin",
-  TRANSFERENCIA: "Transferencia",
-  TARJETA: "Tarjeta",
-  OTRO: "Otro",
-};
 
 export default function PagoPage({ params }: PageProps<"/pagos/[id]">) {
   return (
@@ -34,32 +27,36 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const pago = await getPago(id);
   const voucherUrl = `/api/vouchers/${pago.id}`;
+  const eliminar = {
+    action: eliminarPago.bind(null, pago.id),
+    titulo: "¿Eliminar el pago?",
+    message: `"${pago.descripcion}" de ${formatSoles(pago.monto)}. También se borra su voucher y el monto vuelve a tu dinero libre.`,
+  };
 
   return (
     <div className="flex flex-col gap-5 pb-6">
       <PageHeader
         title={pago.descripcion}
         back={{ href: "/pagos", label: "Pagos" }}
-        action={
-          <Link
-            href={`/pagos/${pago.id}/editar`}
-            aria-label="Editar pago"
-            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface text-muted"
-          >
-            <Pencil className="size-4.5" aria-hidden />
-          </Link>
+        mobileAction={
+          <MenuAcciones titulo={pago.descripcion} editar={`/pagos/${pago.id}/editar`}>
+            <ConfirmButton {...eliminar} className={`${itemMenu} text-danger`}>
+              <Trash2 className="size-4.5" aria-hidden />
+              Eliminar pago
+            </ConfirmButton>
+          </MenuAcciones>
         }
       />
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
         <div className="flex flex-col gap-5">
           <Card className="flex flex-col gap-4">
-            <p className="text-[32px] leading-tight font-medium tracking-tight"><Soles value={pago.monto} /></p>
+            <p className="text-[40px] leading-12 font-medium tracking-tight"><Soles value={pago.monto} /></p>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted">Fecha</dt>
               <dd>{formatFecha(pago.fecha)}</dd>
               <dt className="text-muted">Método</dt>
-              <dd>{METODO[pago.metodo]}</dd>
+              <dd>{METODOS[pago.metodo]}</dd>
               <dt className="text-muted">Categoría</dt>
               <dd className="flex items-center gap-1.5">
                 {pago.categoria ? (
@@ -116,16 +113,6 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
               </a>
             )}
           </section>
-
-          <ConfirmButton
-            action={eliminarPago.bind(null, pago.id)}
-            titulo="¿Eliminar el pago?"
-            message={`"${pago.descripcion}" de ${formatSoles(pago.monto)}. También se borra su voucher y el monto vuelve a tu dinero libre.`}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-border bg-surface text-sm font-medium text-danger"
-          >
-            <Trash2 className="size-4" aria-hidden />
-            Eliminar pago
-          </ConfirmButton>
         </div>
       </div>
     </div>

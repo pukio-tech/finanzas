@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { useFormAction } from "@/components/use-form-action";
 import { Alert, Button, MoneyInput, cx } from "@/components/ui";
 import type { MesIngreso } from "@/lib/ingresos";
@@ -27,10 +27,21 @@ export function MesIngresoFila({ ingresoId, mes }: { ingresoId: string; mes: Mes
           : { texto: futuro ? "Por cobrar" : `Faltan ${formatSoles(mes.falta)}`, clase: mes.vencido ? "text-warning" : "text-muted" };
 
   return (
-    <details ref={detailsRef} className={cx("group rounded-2xl border bg-surface", mes.actual ? "border-accent" : "border-border")}>
+    <details ref={detailsRef} className="group bg-surface">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+        <span
+          className={cx(
+            "flex size-6 shrink-0 items-center justify-center rounded-full",
+            mes.esperado > 0 && mes.falta === 0
+              ? "bg-accent text-accent-foreground"
+              : cx("border-2", mes.vencido && mes.falta > 0 ? "border-warning" : "border-border"),
+          )}
+          aria-hidden
+        >
+          {mes.esperado > 0 && mes.falta === 0 && <Check className="size-3.5" />}
+        </span>
         <div className="min-w-0 flex-1">
-          <p className="font-medium">
+          <p className="text-[15px]">
             {nombreMes(mes.mes)} {mes.anio}
             {mes.actual && (
               <span className="ml-2 rounded-md bg-accent-soft px-1.5 py-0.5 text-xs font-medium text-accent">Este mes</span>

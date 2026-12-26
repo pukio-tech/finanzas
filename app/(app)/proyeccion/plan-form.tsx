@@ -1,16 +1,22 @@
 "use client";
 
+import { useEffect } from "react";
+import { useCerrarHoja } from "@/components/sheet";
 import { useFormAction } from "@/components/use-form-action";
 import { Alert, Button, Card, MoneyInput } from "@/components/ui";
 import { guardarPlan } from "./actions";
 
 export function PlanForm({ ahorroActual, gastoMensual }: { ahorroActual: number; gastoMensual: number }) {
   const { state, pending, onSubmit } = useFormAction(guardarPlan);
+  const cerrar = useCerrarHoja();
 
-  return (
-    <Card>
+  useEffect(() => {
+    if (state.ok) cerrar?.();
+  }, [state, cerrar]);
+
+  const formulario = (
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
-        <p className="font-medium">Tu dinero</p>
+        {!cerrar && <p className="font-medium">Tu dinero</p>}
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1.5">
             <span className="text-sm font-medium text-muted">Dinero libre</span>
@@ -26,10 +32,10 @@ export function PlanForm({ ahorroActual, gastoMensual }: { ahorroActual: number;
         </p>
         {state.error && <Alert>{state.error}</Alert>}
         {state.ok && !pending && <Alert tone="success">Guardado</Alert>}
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" variant={cerrar ? "primary" : "secondary"} disabled={pending} className={cerrar ? "min-h-13 text-base" : undefined}>
           {pending ? "Guardando…" : "Guardar"}
         </Button>
       </form>
-    </Card>
   );
+  return cerrar ? formulario : <Card>{formulario}</Card>;
 }

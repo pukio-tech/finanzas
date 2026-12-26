@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "./auth";
 import { db } from "./db";
-import { indiceMes, mesActual, sumarMeses, type MesAnio } from "./fechas";
+import { fechaDesdeISO, hoyISO, indiceMes, isoDesdeFecha, mesActual, sumarMeses, type MesAnio } from "./fechas";
 import { calcularIngreso } from "./ingresos";
 import { normalizarConfigInicio } from "./inicio";
 import { calcularProyeccion } from "./proyeccion";
@@ -61,9 +61,12 @@ export async function getIngresos() {
 export async function getIngreso(id: string) {
   const user = await getCurrentUser();
   await io();
-  const [ingreso] = await cargarIngresos(user.id, { ingresoId: id, vistaHasta: sumarMeses(mesActual(), 3) });
+  const [[ingreso], cantidad] = await Promise.all([
+    cargarIngresos(user.id, { ingresoId: id, vistaHasta: sumarMeses(mesActual(), 3) }),
+    db.ingreso.count({ where: { usuarioId: user.id } }),
+  ]);
   if (!ingreso) notFound();
-  return ingreso;
+  return { ...ingreso, esUnico: cantidad === 1 };
 }
 
 // Suma en céntimos para no arrastrar errores de coma flotante.
@@ -231,19 +234,23 @@ export async function getDeudas() {
 export async function getDeuda(id: string) {
   const user = await getCurrentUser();
   await io();
-  const deuda = await db.deuda.findFirst({
-    where: { id, usuarioId: user.id },
-    include: {
-      abonos: {
-        orderBy: [{ fecha: "desc" }, { id: "desc" }],
-        include: { pago: { select: { id: true, descripcion: true } } },
+  const [deuda, plan] = await Promise.all([
+    db.deuda.findFirst({
+      where: { id, usuarioId: user.id },
+      include: {
+        abonos: {
+          orderBy: [{ fecha: "desc" }, { id: "desc" }],
+          include: { pago: { select: { id: true, descripcion: true } } },
+        },
+        aumentos: { orderBy: [{ fecha: "desc" }, { creadoEn: "desc" }] },
       },
-      aumentos: { orderBy: [{ fecha: "desc" }, { creadoEn: "desc" }] },
-    },
-  });
+    }),
+    db.planAhorro.findUnique({ where: { usuarioId: user.id }, select: { ahorroActual: true } }),
+  ]);
   if (!deuda) notFound();
   const { total, abonado, pendiente } = saldoDeuda(deuda);
   return {
+    libre: num(plan?.ahorroActual),
     id: deuda.id,
     tipo: deuda.tipo,
     contraparte: deuda.contraparte,
@@ -272,6 +279,13 @@ export async function getDeuda(id: string) {
 }
 
 // ---- Proyección ----
+
+export async function getPlan() {
+  const user = await getCurrentUser();
+  await io();
+  const plan = await db.planAhorro.findUnique({ where: { usuarioId: user.id } });
+  return { ahorroActual: num(plan?.ahorroActual), gastoMensual: num(plan?.gastoMensual) };
+}
 
 // Sin `hasta`, proyecta hasta la fecha objetivo más lejana de tus metas (o 5 meses, como el Excel).
 export async function getProyeccion(hasta?: MesAnio) {
@@ -348,7 +362,7 @@ export async function getPagos(filtro: { anio: number; mes: number; categoriaId?
   const desde = new Date(Date.UTC(filtro.anio, filtro.mes - 1, 1));
   const hasta = new Date(Date.UTC(filtro.anio, filtro.mes, 1));
 
-  const [pagos, categorias] = await Promise.all([
+  const [pagos, categorias, porCategoria] = await Promise.all([
     db.pago.findMany({
       where: {
         usuarioId: user.id,
@@ -363,10 +377,17 @@ export async function getPagos(filtro: { anio: number; mes: number; categoriaId?
       },
     }),
     db.categoria.findMany({ where: { usuarioId: user.id }, orderBy: { nombre: "asc" }, select: { id: true, nombre: true, icono: true } }),
+    // Todo el mes, sin el filtro: cuánto va en cada categoría.
+    db.pago.groupBy({
+      by: ["categoriaId"],
+      where: { usuarioId: user.id, fecha: { gte: desde, lt: hasta } },
+      _sum: { monto: true },
+    }),
   ]);
+  const gastado = new Map(porCategoria.map((g) => [g.categoriaId, num(g._sum.monto)]));
 
   return {
-    categorias,
+    categorias: categorias.map((c) => ({ ...c, gastado: gastado.get(c.id) ?? 0 })),
     total: pagos.reduce((s, p) => s + Math.round(num(p.monto) * 100), 0) / 100,
     pagos: pagos.map((p) => ({
       id: p.id,
@@ -509,6 +530,22 @@ export async function getResumen(opciones: { pagos?: number } = {}) {
   const pendiente = (d: (typeof deudas)[number]) =>
     saldoDeuda(d).pendiente;
 
+  // Deudas con fecha que ya venció o vence en los próximos 7 días.
+  const hoy = hoyISO();
+  const enUnaSemana = isoDesdeFecha(new Date(fechaDesdeISO(hoy).getTime() + 7 * 24 * 60 * 60 * 1000));
+  const deudasPorAtender = deudas
+    .flatMap((d) => (d.fechaLimite ? [{ d, limite: d.fechaLimite, iso: isoDesdeFecha(d.fechaLimite) }] : []))
+    .filter(({ d, iso }) => iso <= enUnaSemana && pendiente(d) > 0)
+    .sort((a, b) => a.iso.localeCompare(b.iso))
+    .map(({ d, limite, iso }) => ({
+      id: d.id,
+      tipo: d.tipo,
+      contraparte: d.contraparte,
+      pendiente: pendiente(d),
+      fechaLimite: limite,
+      vencida: iso < hoy,
+    }));
+
   return {
     user,
     ahorroActual: num(plan?.ahorroActual),
@@ -519,6 +556,7 @@ export async function getResumen(opciones: { pagos?: number } = {}) {
       objetivo: num(m.montoObjetivo),
       aportado: m.aportes.reduce((s, a) => s + num(a.monto), 0),
     })),
+    deudasPorAtender,
     debo: deudas.filter((d) => d.tipo === "DEBO").reduce((s, d) => s + pendiente(d), 0),
     meDeben: deudas.filter((d) => d.tipo === "ME_DEBEN").reduce((s, d) => s + pendiente(d), 0),
     ingresos: ingresos.map((i) => ({
@@ -527,6 +565,7 @@ export async function getResumen(opciones: { pagos?: number } = {}) {
       montoMensual: i.montoMensual,
       porCobrarVencido: i.porCobrarVencido,
       porCobrarMesActual: i.porCobrarMesActual,
+      mesesVencidos: i.meses.filter((m) => m.vencido && m.falta > 0).map((m) => m.mes),
     })),
     sueldo: resumenSueldo(ingresos),
     cuentas: cuentas.map((c) => ({ id: c.id, nombre: c.nombre, banco: c.banco, saldo: c.saldo, entroEsteMes: c.entroEsteMes })),

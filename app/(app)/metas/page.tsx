@@ -8,13 +8,11 @@ import { PageHeader } from "@/components/page-header";
 import { Card, ProgressBar, cx } from "@/components/ui";
 import { getMetas } from "@/lib/data";
 import { mesesHasta } from "@/lib/fechas";
-import { formatFecha, formatSoles } from "@/lib/format";
+import { formatSoles, nombreMes } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Metas" };
 
-const PRIORIDAD = ["", "Alta", "Media", "Baja"];
-
-export default function MetasPage() {
+export default function MetasPage({ searchParams }: PageProps<"/metas">) {
   return (
     <div className="flex flex-col gap-4 pb-6">
       <PageHeader
@@ -31,16 +29,19 @@ export default function MetasPage() {
         }
       />
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-surface-muted" />}>
-        <Lista />
+        <Lista searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-async function Lista() {
-  const metas = await getMetas();
+async function Lista({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const [metas, sp] = await Promise.all([getMetas(), searchParams]);
+  // Desde "Anotar": tocar una meta abre directo la hoja para separar dinero.
+  const separar = sp.separar === "1";
   const activas = metas.filter((m) => m.estado === "ACTIVA");
   const cerradas = metas.filter((m) => m.estado !== "ACTIVA");
+  const totalSeparado = Math.round(activas.reduce((s, m) => s + m.aportado, 0) * 100) / 100;
   const totalFalta = Math.round(activas.reduce((s, m) => s + m.falta, 0) * 100) / 100;
 
   if (metas.length === 0) {
@@ -63,19 +64,25 @@ async function Lista() {
   return (
     <>
       {activas.length > 0 && (
-        <Card className="flex items-baseline justify-between gap-3">
-          <span className="text-sm text-muted">Te falta en total</span>
-          <span className="text-xl font-medium"><Soles value={totalFalta} /></span>
-        </Card>
+        <div className="grid grid-cols-2 gap-4 md:flex md:gap-16">
+          <div>
+            <p className="text-sm text-muted">Ya separaste</p>
+            <p className="text-2xl font-medium tracking-tight md:text-[32px] md:leading-10"><Soles value={totalSeparado} /></p>
+          </div>
+          <div>
+            <p className="text-sm text-muted">Te falta</p>
+            <p className="text-2xl font-medium tracking-tight md:text-[32px] md:leading-10"><Soles value={totalFalta} /></p>
+          </div>
+        </div>
       )}
-
+      {separar && activas.length > 0 && <p className="font-medium">¿Para cuál meta quieres separar?</p>}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
         {activas.map((m) => {
           const pct = m.objetivo > 0 ? (m.aportado / m.objetivo) * 100 : 0;
           const lista = m.falta === 0;
           const porMes = m.fechaObjetivo && !lista ? m.falta / mesesHasta(m.fechaObjetivo) : null;
           return (
-            <Link key={m.id} href={`/metas/${m.id}`} className="active:scale-[0.99]">
+            <Link key={m.id} href={`/metas/${m.id}${separar ? "?abrir=separar" : ""}`} className="active:scale-[0.99]">
               <Card className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
                   <span className="flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent">
@@ -83,12 +90,17 @@ async function Lista() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{m.nombre}</p>
-                    <p className="text-xs text-muted">
-                      Prioridad {PRIORIDAD[m.prioridad]?.toLowerCase() ?? "—"}
-                      {m.fechaObjetivo && ` · para el ${formatFecha(m.fechaObjetivo)}`}
+                    <p className="truncate text-[13px] leading-4 text-muted">
+                      {lista ? (
+                        "Ya juntaste todo"
+                      ) : porMes !== null && m.fechaObjetivo ? (
+                        <><Soles value={Math.ceil(porMes * 100) / 100} /> al mes hasta {nombreMes(m.fechaObjetivo.getUTCMonth() + 1).toLowerCase()}</>
+                      ) : (
+                        "Sin fecha"
+                      )}
                     </p>
                   </div>
-                  <span className={cx("shrink-0 text-sm font-medium", lista ? "text-success" : "")}>
+                  <span className={cx("shrink-0 font-medium", lista ? "text-success" : "text-xl")}>
                     {lista ? "Completa" : `${Math.floor(pct)}%`}
                   </span>
                 </div>
@@ -99,11 +111,6 @@ async function Lista() {
                   </span>
                   {!lista && <span className="font-medium">Faltan {formatSoles(m.falta)}</span>}
                 </div>
-                {porMes !== null && (
-                  <p className="rounded-[10px] bg-surface-muted px-3 py-2 text-xs text-muted">
-                    Ahorra <span className="font-medium text-foreground"><Soles value={Math.ceil(porMes * 100) / 100} /></span> al mes para llegar a tiempo
-                  </p>
-                )}
               </Card>
             </Link>
           );

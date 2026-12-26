@@ -1,20 +1,17 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useState, type CSSProperties, type FormEvent } from "react";
+import { BarraGuardar } from "@/components/action-bar";
 import { CategoriaIcono } from "@/components/categoria-icono";
-import { Alert, Button, Card, Field, MoneyInput, cx } from "@/components/ui";
+import { Alert, Button, Field, MoneyInput, cx } from "@/components/ui";
 import { VoucherInput, type VoucherValue } from "@/components/voucher-input";
 import { formatSoles } from "@/lib/format";
+import { METODOS } from "@/lib/metodos";
 import type { FormState } from "@/lib/validacion";
 
-const METODOS = [
-  { value: "EFECTIVO", label: "Efectivo" },
-  { value: "YAPE", label: "Yape" },
-  { value: "PLIN", label: "Plin" },
-  { value: "TRANSFERENCIA", label: "Transferencia" },
-  { value: "TARJETA", label: "Tarjeta" },
-  { value: "OTRO", label: "Otro" },
-];
+const fila =
+  "flex min-h-13 items-center justify-between gap-3 rounded-[14px] border border-border bg-surface px-4";
+const controlFila = "min-h-11 min-w-0 bg-transparent text-right text-muted outline-none focus:text-foreground";
 
 type Opciones = {
   categorias: { id: string; nombre: string; icono: string | null }[];
@@ -47,6 +44,7 @@ export function PagoForm({
   const [categoriaId, setCategoriaId] = useState(inicial.categoriaId);
   const [metodo, setMetodo] = useState(inicial.metodo);
   const [vinculo, setVinculo] = useState(inicial.vinculo);
+  const [monto, setMonto] = useState(inicial.monto);
   const [voucher, setVoucher] = useState<VoucherValue>({ file: null, quitar: false });
 
   // Se envía con onSubmit (no con action) para que React no vacíe el formulario al volver
@@ -60,13 +58,23 @@ export function PagoForm({
   };
 
   return (
-    <form onSubmit={enviar} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-x-8">
-      <div className="flex flex-col gap-5">
-        <div className="flex flex-col gap-2">
+    <form onSubmit={enviar} className="flex max-w-2xl flex-col gap-4 md:gap-6">
+        <div className="flex flex-col text-center">
           <label htmlFor="monto" className="text-sm font-medium text-muted">
             Monto
           </label>
-          <MoneyInput id="monto" name="monto" size="lg" defaultValue={inicial.monto} autoFocus={modo === "crear"} required />
+          <MoneyInput
+            id="monto"
+            name="monto"
+            size="lg"
+            value={monto}
+            onChange={(e) => setMonto(e.target.value)}
+            className="justify-center border-0! bg-transparent! focus-within:ring-0!"
+            inputClassName="w-(--ancho)! text-5xl! tracking-tight"
+            style={{ "--ancho": `${Math.max(4, monto.length)}ch` } as CSSProperties}
+            autoFocus={modo === "crear"}
+            required
+          />
         </div>
 
         <Field
@@ -81,7 +89,7 @@ export function PagoForm({
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-muted">Categoría</legend>
           <input type="hidden" name="categoriaId" value={categoriaId} />
-          <div className="flex flex-wrap gap-2">
+          <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
             {opciones.categorias.map((c) => (
               <button
                 key={c.id}
@@ -89,55 +97,56 @@ export function PagoForm({
                 aria-pressed={categoriaId === c.id}
                 onClick={() => setCategoriaId(categoriaId === c.id ? "" : c.id)}
                 className={cx(
-                  "flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 text-sm transition-[color,background-color,border-color,transform] active:scale-[0.97]",
-                  categoriaId === c.id ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface",
+                  "flex min-h-17 min-w-0 flex-col items-center justify-center gap-1.5 rounded-[14px] border px-1 text-[13px] font-medium transition-[color,background-color,border-color,transform] active:scale-[0.97]",
+                  categoriaId === c.id ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface",
                 )}
               >
-                <CategoriaIcono nombre={c.icono} className="size-4" />
-                {c.nombre}
+                <CategoriaIcono nombre={c.icono} className="size-5 shrink-0" />
+                <span className="max-w-full truncate">{c.nombre}</span>
               </button>
             ))}
           </div>
         </fieldset>
 
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-muted">Voucher (opcional)</h2>
-          <VoucherInput existente={inicial.voucher} value={voucher} onChange={setVoucher} />
-        </section>
-      </div>
-
-      <div className="flex flex-col gap-5">
-        <Card className="flex flex-col gap-4">
-          <Field label="Fecha" name="fecha" type="date" defaultValue={inicial.fecha} required />
-
-          <fieldset>
+          <fieldset className="min-w-0">
             <legend className="mb-2 text-sm font-medium text-muted">Método</legend>
             <input type="hidden" name="metodo" value={metodo} />
-            <div className="flex flex-wrap gap-2">
-              {METODOS.map((m) => (
+            <div className="flex gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:[scrollbar-width:none] md:flex-wrap">
+              {Object.entries(METODOS).map(([value, label]) => (
                 <button
-                  key={m.value}
+                  key={value}
                   type="button"
-                  aria-pressed={metodo === m.value}
-                  onClick={() => setMetodo(m.value)}
+                  aria-pressed={metodo === value}
+                  onClick={() => setMetodo(value)}
                   className={cx(
-                    "min-h-10 rounded-full border px-3.5 text-sm transition-[color,background-color,border-color,transform] active:scale-[0.97]",
-                    metodo === m.value ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface",
+                    "min-h-11 shrink-0 rounded-xl border px-3.5 text-sm font-medium transition-[color,background-color,border-color,transform] active:scale-[0.97]",
+                    metodo === value ? "border-accent bg-accent-soft text-accent" : "border-border bg-surface",
                   )}
                 >
-                  {m.label}
+                  {label}
                 </button>
               ))}
             </div>
           </fieldset>
 
-          <label className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-muted">¿Cuenta para una meta o deuda?</span>
+          <label className={fila}>
+            <span className="shrink-0 text-[15px]">Fecha</span>
+            <input
+              name="fecha"
+              type="date"
+              defaultValue={inicial.fecha}
+              required
+              className={controlFila}
+            />
+          </label>
+
+          <label className={fila}>
+            <span className="shrink-0 text-[15px]">Meta o deuda</span>
             <select
               name="vinculo"
               value={vinculo}
               onChange={(e) => setVinculo(e.target.value)}
-              className="min-h-12 rounded-[10px] border border-border bg-surface px-3 outline-none focus:border-accent"
+              className={controlFila}
             >
               <option value="">No, es un gasto suelto</option>
               {opciones.metas.length > 0 && (
@@ -160,14 +169,19 @@ export function PagoForm({
               )}
             </select>
           </label>
-        </Card>
+
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-muted">Voucher (opcional)</h2>
+          <VoucherInput existente={inicial.voucher} value={voucher} onChange={setVoucher} />
+        </section>
 
         {state.error && <Alert>{state.error}</Alert>}
 
+        <BarraGuardar>
         <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full">
           {pending ? (voucher.file ? "Subiendo voucher…" : "Guardando…") : modo === "crear" ? "Guardar pago" : "Guardar cambios"}
         </Button>
-      </div>
+        </BarraGuardar>
     </form>
   );
 }

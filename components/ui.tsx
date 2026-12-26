@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 function cx(...classes: (string | false | null | undefined)[]) {
   return classes.filter(Boolean).join(" ");
@@ -39,7 +39,9 @@ type FieldProps = ComponentProps<"input"> & {
 };
 
 export function Field({ label, hint, id, name, className, ...props }: FieldProps) {
-  const inputId = id ?? name;
+  // Id propio: el mismo campo puede estar en dos formularios de la página.
+  const autoId = useId();
+  const inputId = id ?? autoId;
   return (
     <label htmlFor={inputId} className="flex flex-col gap-1.5">
       <span className="text-sm font-medium text-muted">{label}</span>
@@ -60,9 +62,10 @@ export function Field({ label, hint, id, name, className, ...props }: FieldProps
 // Monto en soles con teclado decimal en el celular.
 export function MoneyInput({
   className,
+  inputClassName,
   size = "md",
   ...props
-}: Omit<ComponentProps<"input">, "size"> & { size?: "md" | "lg" }) {
+}: Omit<ComponentProps<"input">, "size"> & { size?: "md" | "lg"; inputClassName?: string }) {
   return (
     <div
       className={cx(
@@ -77,7 +80,7 @@ export function MoneyInput({
         inputMode="decimal"
         autoComplete="off"
         placeholder="0.00"
-        className={cx("w-full min-w-0 bg-transparent outline-none", size === "lg" && "text-3xl font-medium")}
+        className={cx("w-full min-w-0 bg-transparent outline-none", size === "lg" && "text-3xl! font-medium", inputClassName)}
         {...props}
       />
     </div>

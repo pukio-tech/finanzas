@@ -1,36 +1,67 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Finanzas
 
-## Getting Started
+App personal para llevar tu plata: cuánto tienes libre, qué te deben de tu sueldo, tus metas, ahorros, deudas y pagos. Está pensada para usarse como app en el celular (se puede instalar desde el navegador) y también en la web de escritorio, con el mismo diseño. Montos en soles.
 
-First, run the development server:
+## Qué puedes hacer
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Inicio:** tu dinero libre, lo pendiente por cobrar o pagar, tu sueldo, metas y últimos pagos. Eliges qué ver y en qué orden desde Personalizar.
+- **Anotar (+):** registra un pago, un cobro, un aporte a una meta, una entrada a tus ahorros o una deuda desde cualquier pestaña.
+- **Pagos:** historial por mes y categoría, con foto o PDF del voucher.
+- **Metas:** cuánto llevas, cuánto falta y cuánto separar al mes para llegar a la fecha.
+- **Mi plata:** el total de lo que tienes y el acceso a las secciones de abajo.
+  - **Ingresos:** tu sueldo mes a mes; cada cobro se descuenta del mes más antiguo que falta.
+  - **Ahorros:** cuentas aparte, con entradas y salidas manuales. No se mezclan con el sueldo ni el dinero libre.
+  - **Deudas:** lo que debes y lo que te deben, con abonos y aumentos.
+  - **Proyección:** cuánto tendrás en los próximos meses y si te alcanza para tus metas.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Al anotar un movimiento, la app muestra cómo quedarían tus saldos antes de guardar. Sigue el tema claro u oscuro del sistema.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tecnología
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Next.js 16 (App Router, Cache Components), React 19, Tailwind CSS 4, Prisma 7 con PostgreSQL, sesiones con iron-session y vouchers en S3 o compatible.
 
-## Learn More
+## Instalación
 
-To learn more about Next.js, take a look at the following resources:
+Necesitas Node.js y una base de datos PostgreSQL vacía.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Instala las dependencias (también genera el cliente de Prisma):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+   ```bash
+   npm install
+   ```
 
-## Deploy on Vercel
+2. Copia `.env.example` como `.env` y completa los valores. Para entrar a la app bastan `DATABASE_URL`, `SESSION_PASSWORD` y `APP_URL`; los de S3 son para los vouchers y los de SMTP para recuperar la contraseña.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+3. Crea las tablas:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+   ```bash
+   npx prisma migrate deploy
+   ```
+
+4. Inicia la app en [http://localhost:3000](http://localhost:3000) y crea tu cuenta en `/registro`:
+
+   ```bash
+   npm run dev
+   ```
+
+## Comandos
+
+| Comando | Qué hace |
+| --- | --- |
+| `npm run dev` | Servidor de desarrollo |
+| `npm run build` | Compila para producción |
+| `npm start` | Sirve la versión compilada |
+| `npm run lint` | Revisa el código con ESLint |
+| `npm run db:migrate` | Crea y aplica una migración en desarrollo |
+| `npm run db:generate` | Regenera el cliente de Prisma |
+| `npm run importar-excel` | Importa datos desde un Excel (ver `scripts/importar-excel.ts`) |
+
+## Estructura
+
+- `app/(app)`: pantallas con sesión iniciada. Cada sección tiene su lista, detalle, formulario y acciones.
+- `app/(auth)`: entrar, registrarse y recuperar la contraseña.
+- `components`: piezas compartidas, como la hoja inferior (`sheet.tsx`), la barra de acciones (`action-bar.tsx`) y el formulario de movimientos (`movimiento-form.tsx`).
+- `lib`: consultas (`data.ts`), cálculo de ingresos y proyección, validación y sesión.
+- `prisma`: esquema y migraciones.
+
+En escritorio, las hojas se abren como ventanas centradas y las acciones pasan junto al título. El corte entre celular y escritorio es `md` (768 px).

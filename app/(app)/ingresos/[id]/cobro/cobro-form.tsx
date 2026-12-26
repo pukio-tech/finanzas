@@ -3,6 +3,7 @@
 import { Soles } from "@/components/soles";
 import { useState } from "react";
 import { useFormAction } from "@/components/use-form-action";
+import { BarraGuardar } from "@/components/action-bar";
 import { Alert, Button, Card, Field, MoneyInput } from "@/components/ui";
 import { registrarCobro } from "../../actions";
 
@@ -51,9 +52,11 @@ export function CobroForm({
 
         {state.error && <Alert>{state.error}</Alert>}
 
-        <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full">
-          {pending ? "Guardando…" : "Guardar cobro"}
-        </Button>
+        <BarraGuardar>
+          <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full">
+            {pending ? "Guardando…" : "Guardar cobro"}
+          </Button>
+        </BarraGuardar>
       </div>
     </form>
   );

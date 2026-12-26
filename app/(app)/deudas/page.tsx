@@ -2,9 +2,10 @@ import { Soles } from "@/components/soles";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, HandCoins, Plus } from "lucide-react";
+import { HandCoins, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, ProgressBar, cx } from "@/components/ui";
+import { Pestanas } from "./pestanas";
 import { getDeudas } from "@/lib/data";
 import { hoyISO, isoDesdeFecha } from "@/lib/fechas";
 import { formatFecha, formatSoles } from "@/lib/format";
@@ -17,6 +18,12 @@ export default function DeudasPage() {
       <PageHeader
         title="Deudas"
         subtitle="Lo que debes y lo que te deben"
+        mobileBack={{ href: "/mas", label: "Mi plata" }}
+        mobileAction={
+          <Link href="/deudas/nueva" aria-label="Nueva deuda" className="flex size-11 items-center justify-center">
+            <Plus className="size-6" aria-hidden />
+          </Link>
+        }
         action={
           <Link
             href="/deudas/nueva"
@@ -62,37 +69,35 @@ async function Lista() {
   const meDeben = deudas.filter((d) => d.tipo === "ME_DEBEN");
 
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3">
-        <Card className="p-3.5">
-          <p className="flex items-center gap-1 text-xs text-muted">
-            <ArrowUpRight className="size-3.5" aria-hidden /> Debes
-          </p>
-          <p className={cx("mt-1 text-lg font-medium", total(debo) > 0 && "text-danger")}><Soles value={total(debo)} /></p>
-        </Card>
-        <Card className="p-3.5">
-          <p className="flex items-center gap-1 text-xs text-muted">
-            <ArrowDownLeft className="size-3.5" aria-hidden /> Te deben
-          </p>
-          <p className={cx("mt-1 text-lg font-medium", total(meDeben) > 0 && "text-success")}><Soles value={total(meDeben)} /></p>
-        </Card>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
-        <Grupo titulo="Lo que debes" deudas={debo} hoy={hoy} vacio="No le debes a nadie" />
-        <Grupo titulo="Lo que te deben" deudas={meDeben} hoy={hoy} vacio="Nadie te debe" />
-      </div>
-    </>
+      <Pestanas
+        pestanas={[
+          {
+            id: "debo",
+            label: "Debes",
+            total: <Soles value={total(debo)} />,
+            contenido: <Grupo titulo="Debes" total={total(debo)} deudas={debo} hoy={hoy} vacio="No le debes a nadie" />,
+          },
+          {
+            id: "me-deben",
+            label: "Te deben",
+            total: <Soles value={total(meDeben)} />,
+            contenido: <Grupo titulo="Te deben" total={total(meDeben)} deudas={meDeben} hoy={hoy} vacio="Nadie te debe" />,
+          },
+        ]}
+      />
   );
 }
 
-function Grupo({ titulo, deudas, hoy, vacio }: { titulo: string; deudas: Deuda[]; hoy: string; vacio: string }) {
+function Grupo({ titulo, total, deudas, hoy, vacio }: { titulo: string; total: number; deudas: Deuda[]; hoy: string; vacio: string }) {
   const abiertas = deudas.filter((d) => d.pendiente > 0);
   const saldadas = deudas.filter((d) => d.pendiente === 0);
 
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="px-1 text-base font-medium">{titulo}</h2>
+      <h2 className="pb-2 max-md:hidden">
+        <span className="block text-sm text-muted">{titulo}</span>
+        <span className="block text-[32px] leading-10 font-medium tracking-tight"><Soles value={total} /></span>
+      </h2>
       {abiertas.length === 0 && <p className="px-1 text-sm text-muted">{vacio}</p>}
       {abiertas.map((d) => {
         const vencida = d.fechaLimite && isoDesdeFecha(d.fechaLimite) < hoy;

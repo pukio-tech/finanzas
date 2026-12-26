@@ -2,6 +2,7 @@
 
 import { BancoLogo } from "@/components/banco-logo";
 import { useFormAction } from "@/components/use-form-action";
+import { BarraGuardar } from "@/components/action-bar";
 import { Alert, Button, Card, Field, MoneyInput } from "@/components/ui";
 import { BANCOS, IDS_BANCOS } from "@/lib/bancos";
 import type { FormState } from "@/lib/validacion";
@@ -50,9 +51,11 @@ export function CuentaForm({
 
       {state.error && <Alert>{state.error}</Alert>}
 
-      <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full lg:w-64 lg:self-end">
-        {pending ? "Guardando…" : modo === "crear" ? "Crear cuenta" : "Guardar cambios"}
-      </Button>
+      <BarraGuardar>
+        <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full lg:w-64 lg:self-end">
+          {pending ? "Guardando…" : modo === "crear" ? "Crear cuenta" : "Guardar cambios"}
+        </Button>
+      </BarraGuardar>
     </form>
   );
 }

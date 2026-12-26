@@ -1,6 +1,7 @@
 "use client";
 
 import { useFormAction } from "@/components/use-form-action";
+import { BarraGuardar } from "@/components/action-bar";
 import { Alert, Button, Card, Field, MoneyInput } from "@/components/ui";
 import type { FormState } from "@/lib/validacion";
 
@@ -36,9 +37,11 @@ export function IngresoForm({
 
       {state.error && <Alert>{state.error}</Alert>}
 
-      <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full lg:w-64 lg:self-end">
-        {pending ? "Guardando…" : modo === "crear" ? "Guardar ingreso" : "Guardar cambios"}
-      </Button>
+      <BarraGuardar>
+        <Button type="submit" variant="primary" disabled={pending} className="min-h-12 w-full lg:w-64 lg:self-end">
+          {pending ? "Guardando…" : modo === "crear" ? "Guardar ingreso" : "Guardar cambios"}
+        </Button>
+      </BarraGuardar>
     </form>
   );
 }

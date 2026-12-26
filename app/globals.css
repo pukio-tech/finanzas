@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light dark;
   --background: #f6f7f9;
   --surface: #ffffff;
   --surface-muted: #eef0f3;
@@ -8,7 +9,7 @@
   --muted: #5d6573;
   --border: #e2e5ea;
   --accent: #0f766e;
-  --accent-soft: #ccfbf1;
+  --accent-soft: #dff3ef;
   --accent-foreground: #ffffff;
   --danger: #b42318;
   --danger-soft: #fee4e2;
@@ -16,6 +17,10 @@
   --warning-soft: #fef0c7;
   --success: #067647;
   --success-soft: #dcfae6;
+  --warning-fill: #f0c48a;
+  --hero: #0b4f4a;
+  --hero-muted: #b5dbd6;
+  --hero-line: #2b6d67;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +40,10 @@
     --warning-soft: #3a2507;
     --success: #47cd89;
     --success-soft: #0f2f1f;
+    --warning-fill: #6b4a12;
+    --hero: #0c3834;
+    --hero-muted: #a3cdc7;
+    --hero-line: #2a5a55;
   }
 }
 
@@ -54,6 +63,10 @@
   --color-warning-soft: var(--warning-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-warning-fill: var(--warning-fill);
+  --color-hero: var(--hero);
+  --color-hero-muted: var(--hero-muted);
+  --color-hero-line: var(--hero-line);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   /* Una sola curva y duración para todo el movimiento de la interfaz. */
@@ -72,6 +85,20 @@ body {
 /* Un solo trazo para todos los íconos (lucide usa 2 por defecto). */
 svg.lucide {
   stroke-width: 1.5;
+}
+
+/* Hoja inferior: entra desde abajo al abrirse. */
+@media (prefers-reduced-motion: no-preference) {
+  dialog.hoja[open] {
+    animation: subir 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+@keyframes subir {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
 }
 
 /* Inputs de 16px como mínimo para que iOS no haga zoom al enfocarlos. */

@@ -1,14 +1,14 @@
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
-import { Banknote, ChartLine, ChevronRight, HandCoins, SlidersHorizontal } from "lucide-react";
-import { BancoLogo } from "@/components/banco-logo";
+import { SlidersHorizontal } from "lucide-react";
 import { CategoriaIcono } from "@/components/categoria-icono";
+import { MesesSueldo } from "@/components/meses-sueldo";
 import { Soles } from "@/components/soles";
 import { Card, ProgressBar, cx } from "@/components/ui";
 import { getConfigInicio, getProyeccion, getResumen } from "@/lib/data";
 import { mesActual } from "@/lib/fechas";
-import { formatFecha, formatSoles, nombreMes } from "@/lib/format";
-import { acomodarFilas, type Tarjeta } from "@/lib/inicio";
+import { formatFecha, formatFechaCorta, formatSoles, nombreMes } from "@/lib/format";
+import type { Tarjeta } from "@/lib/inicio";
 
 export default function InicioPage() {
   return (
@@ -18,6 +18,8 @@ export default function InicioPage() {
   );
 }
 
+// Arriba tu dinero, luego lo pendiente y después las demás tarjetas en el orden elegido.
+// "Ahorros" va como cifra de la cabecera y "Deudas" como avisos de "Por atender".
 async function Resumen() {
   const config = await getConfigInicio();
   const elegidas = config.orden.filter((t) => !config.ocultas.includes(t));
@@ -32,111 +34,65 @@ async function Resumen() {
   const hoy = mesActual();
   const metas = config.metasCantidad > 0 ? r.metas.slice(0, config.metasCantidad) : r.metas;
   const separado = Math.round(r.metas.reduce((s, m) => s + m.aportado, 0) * 100) / 100;
-  const { teDeben, proximo, meses } = r.sueldo;
+  const ve = (t: Tarjeta) => visibles.includes(t);
+  const conCabecera = ve("dinero");
+  const cifras = [
+    ...(separado > 0 ? [{ label: "Separado en metas", valor: separado, href: "/metas" }] : []),
+    ...(ve("ahorros") ? [{ label: "En tus ahorros", valor: totalAhorros, href: "/ahorros" }] : []),
+  ];
+  const cobros = ve("sueldo") ? r.ingresos.filter((i) => i.porCobrarVencido > 0) : [];
+  const deudas = ve("deudas") ? r.deudasPorAtender : [];
 
-  const tarjetas: Record<Tarjeta, () => ReactNode> = {
-    dinero: () => (
-      <Card className="flex h-full flex-col justify-center gap-1 lg:p-5">
-        <p className="text-sm text-muted">Dinero libre</p>
-        <p className="text-[32px] leading-tight font-medium tracking-tight">
-          <Soles value={r.ahorroActual} />
-        </p>
-        {separado > 0 && (
-          <Link href="/metas" className="text-sm text-accent">
-            <Soles value={separado} /> separado en metas
-          </Link>
-        )}
-      </Card>
-    ),
+  const secciones: Partial<Record<Tarjeta, () => ReactNode>> = {
     sueldo: () => (
-      <Link href="/ingresos" className="block h-full active:scale-[0.99]">
-        <Card className="flex h-full flex-col gap-4 lg:p-5">
-          <Encabezado titulo="Tu sueldo" icono={<Banknote className="size-4.5 text-muted" aria-hidden />} />
+      <SeccionInicio titulo="Tu sueldo" href="/ingresos" enlace="Ver">
+        <Card>
           {r.ingresos.length === 0 ? (
-            <p className="text-sm text-accent">Agrega tu sueldo para ver cuánto te deben y tu próximo pago</p>
+            <Link href="/ingresos/nuevo" className="text-sm text-accent">
+              Agrega tu sueldo para ver cuánto te deben y tu próximo pago
+            </Link>
+          ) : config.sueldoMeses && r.sueldo.meses.length > 0 ? (
+            <MesesSueldo meses={r.sueldo.meses} />
           ) : (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm text-muted">Te deben</p>
-                  <p className={cx("text-2xl font-medium tracking-tight", teDeben > 0 ? "text-warning" : "text-success")}>
-                    {teDeben > 0 ? <Soles value={teDeben} /> : "Al día"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-sm text-muted">
-                    {proximo ? `Próximo pago · ${nombreMes(proximo.mes).toLowerCase()}` : "Próximo pago"}
-                  </p>
-                  <p className="text-2xl font-medium tracking-tight">{proximo ? <Soles value={proximo.monto} /> : "—"}</p>
-                </div>
-              </div>
-              {config.sueldoMeses && meses.length > 0 && <FilaMeses meses={meses} />}
-            </>
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-sm text-muted">
+                {r.sueldo.proximo ? `Próximo pago, ${nombreMes(r.sueldo.proximo.mes).toLowerCase()}` : "Próximo pago"}
+              </span>
+              <span className="font-medium">{r.sueldo.proximo ? <Soles value={r.sueldo.proximo.monto} /> : "—"}</span>
+            </p>
           )}
         </Card>
-      </Link>
+      </SeccionInicio>
     ),
-    ahorros: () => (
-      <Card flush className="flex h-full flex-col">
-        <div className="flex items-end justify-between gap-3 px-4 pt-3 lg:px-5">
-          <div className="flex flex-col gap-1">
-            <Encabezado titulo="Ahorros" />
-            <p className="text-2xl font-medium tracking-tight">
-              <Soles value={totalAhorros} />
-            </p>
-          </div>
-          <Link href="/ahorros" className="flex min-h-11 items-center gap-0.5 text-sm text-accent">
-            Ver todo <ChevronRight className="size-4" aria-hidden />
-          </Link>
-        </div>
-        <div className="mt-2 divide-y divide-border border-t border-border">
-          {r.cuentas.map((c) => (
-            <Link
-              key={c.id}
-              href={`/ahorros/${c.id}`}
-              className="flex min-h-14 items-center gap-3 px-4 py-2.5 active:bg-surface-muted lg:px-5"
-            >
-              <BancoLogo banco={c.banco} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate">{c.nombre}</p>
-                <p className="text-xs text-muted">
-                  {c.entroEsteMes > 0 ? `+ ${formatSoles(c.entroEsteMes)} este mes` : "Nada este mes"}
-                </p>
-              </div>
-              <span className="shrink-0 font-medium">
-                <Soles value={c.saldo} />
-              </span>
+    metas: () => (
+      <SeccionInicio titulo="Metas" href="/metas" enlace="Ver todas">
+        <Card flush className="divide-y divide-border">
+          {metas.length === 0 && (
+            <Link href="/metas/nueva" className="block p-4 text-sm text-accent">
+              Agrega lo que quieres comprar o pagar
             </Link>
-          ))}
-        </div>
-      </Card>
-    ),
-    deudas: () => (
-      <Link href="/deudas" className="block h-full active:scale-[0.99]">
-        <Card className="flex h-full flex-col gap-4 lg:p-5">
-          <Encabezado titulo="Deudas" icono={<HandCoins className="size-4.5 text-muted" aria-hidden />} />
-          <dl className="flex flex-col gap-2 text-sm">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted">Debes</dt>
-              <dd className={cx("text-lg font-medium", r.debo > 0 && "text-danger")}>
-                <Soles value={r.debo} />
-              </dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-muted">Te deben</dt>
-              <dd className={cx("text-lg font-medium", r.meDeben > 0 && "text-success")}>
-                <Soles value={r.meDeben} />
-              </dd>
-            </div>
-          </dl>
+          )}
+          {metas.map((m) => {
+            const falta = Math.max(0, Math.round((m.objetivo - m.aportado) * 100) / 100);
+            return (
+              <Link key={m.id} href={`/metas/${m.id}`} className="flex flex-col gap-2 px-4 py-3 active:bg-surface-muted">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate text-[15px]">{m.nombre}</span>
+                  <span className="shrink-0 text-[13px] text-muted">
+                    {falta > 0 ? <>faltan <Soles value={falta} /></> : <span className="text-success">Completa</span>}
+                  </span>
+                </span>
+                <ProgressBar value={m.objetivo > 0 ? (m.aportado / m.objetivo) * 100 : 0} />
+              </Link>
+            );
+          })}
         </Card>
-      </Link>
+      </SeccionInicio>
     ),
     proyeccion: () =>
       p && (
-        <Link href="/proyeccion" className="block h-full active:scale-[0.99]">
-          <Card className="flex h-full flex-col gap-3 lg:p-5">
-            <Encabezado titulo="Proyección" icono={<ChartLine className="size-4.5 text-muted" aria-hidden />} />
+        <SeccionInicio titulo="Proyección" href="/proyeccion" enlace="Ver">
+          <Card>
             <div>
               <p className="text-sm text-muted">
                 A {nombreMes(p.hasta.mes).toLowerCase()} {p.hasta.anio} te {p.restante >= 0 ? "sobrarían" : "faltarían"}
@@ -146,38 +102,13 @@ async function Resumen() {
               </p>
             </div>
           </Card>
-        </Link>
+        </SeccionInicio>
       ),
-    metas: () => (
-      <Card className="flex h-full flex-col gap-4">
-        <Encabezado titulo="Metas" href="/metas" />
-        {metas.length === 0 && <Empty text="Agrega lo que quieres comprar o pagar." />}
-        {metas.map((m) => {
-          const pct = m.objetivo > 0 ? (m.aportado / m.objetivo) * 100 : 0;
-          return (
-            <Link key={m.id} href={`/metas/${m.id}`} className="flex flex-col gap-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="truncate font-medium">{m.nombre}</span>
-                <span className="shrink-0 text-sm text-muted">
-                  <Soles value={m.aportado} /> / <Soles value={m.objetivo} />
-                </span>
-              </div>
-              <ProgressBar value={pct} />
-            </Link>
-          );
-        })}
-      </Card>
-    ),
     pagos: () => (
-      <Card flush className="flex h-full flex-col">
-        <div className="px-4 pt-3">
-          <Encabezado titulo="Últimos pagos" href="/pagos" />
-        </div>
-        <div className="divide-y divide-border">
+      <SeccionInicio titulo="Últimos pagos" href="/pagos" enlace="Ver todos">
+        <Card flush className="divide-y divide-border">
           {r.ultimosPagos.length === 0 && (
-            <div className="px-4 pb-4">
-              <Empty text="Aún no registras pagos. Usa el botón + para agregar uno." />
-            </div>
+            <p className="p-4 text-sm text-muted">Aún no registras pagos</p>
           )}
           {r.ultimosPagos.map((pago) => (
             <Link
@@ -200,140 +131,149 @@ async function Resumen() {
               </span>
             </Link>
           ))}
-        </div>
-      </Card>
+        </Card>
+      </SeccionInicio>
     ),
   };
+  const enCabecera: Tarjeta[] = conCabecera ? ["dinero", "ahorros", "deudas"] : ["dinero", "deudas"];
 
   return (
-    <div className="flex flex-col gap-5 pb-6 lg:gap-6">
-      <header className="flex items-end justify-between gap-3 pt-2">
-        <div className="min-w-0">
-          <p className="text-sm text-muted">Hola, {primerNombre(r.user.nombre)}</p>
-          <h1 className="text-2xl font-medium tracking-tight">
+    <div className="flex flex-col gap-5 pb-6 lg:gap-8">
+      <header
+        className={cx(
+          conCabecera &&
+            "-mx-4 -mt-[max(1rem,env(safe-area-inset-top))] flex flex-col gap-4 bg-hero px-4 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.5rem))] pb-5 text-white md:mx-0 md:mt-0 md:gap-6 md:rounded-3xl md:p-8",
+        )}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <h1 className={cx("font-medium", !conCabecera && "text-[28px] tracking-tight")}>
             {nombreMes(hoy.mes)} {hoy.anio}
           </h1>
+          <Link
+            href="/perfil"
+            aria-label="Tu perfil"
+            className={cx(
+              "flex size-11 items-center justify-center rounded-full font-medium md:hidden",
+              conCabecera ? "bg-hero-line" : "bg-accent-soft text-accent",
+            )}
+          >
+            {r.user.nombre.trim().charAt(0).toUpperCase()}
+          </Link>
+          <Link
+            href="/personalizar"
+            className={cx(
+              "flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-medium max-md:hidden",
+              conCabecera ? "bg-hero-line" : "border border-border bg-surface",
+            )}
+          >
+            <SlidersHorizontal className="size-4" aria-hidden />
+            Personalizar
+          </Link>
         </div>
-        <Link
-          href="/personalizar"
-          aria-label="Personalizar inicio"
-          className="flex min-h-11 shrink-0 items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-sm text-muted transition-[color,background-color,border-color,transform] hover:bg-surface-muted hover:text-foreground"
-        >
-          <SlidersHorizontal className="size-4" aria-hidden />
-          <span className="hidden sm:inline">Personalizar</span>
-        </Link>
+        {conCabecera && (
+          <>
+            <div>
+              <p className="text-sm text-hero-muted">Dinero libre</p>
+              <p className="text-[44px] leading-13 md:text-[56px] md:leading-16 font-medium tracking-tighter">
+                <Soles value={r.ahorroActual} tono="hero" />
+              </p>
+            </div>
+            {cifras.length > 0 && (
+              <div className="flex border-t border-hero-line pt-3 md:max-w-xl md:pt-5">
+                {cifras.map((c, i) => (
+                  <Link key={c.href} href={c.href} className={cx("min-w-0 flex-1", i > 0 && "border-l border-hero-line pl-4")}>
+                    <span className="block text-[13px] leading-5 text-hero-muted">{c.label}</span>
+                    <span className="text-[17px] font-medium md:text-2xl">
+                      <Soles value={c.valor} tono="hero" />
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </header>
 
-      {visibles.length === 0 ? (
+      {/* En escritorio, dos columnas que se llenan en el orden elegido. */}
+      <div className="flex flex-col gap-5 empty:hidden lg:block lg:columns-2 lg:gap-8 lg:*:mb-8 lg:*:break-inside-avoid">
+      {cobros.length + deudas.length > 0 && (
+        <SeccionInicio titulo="Por atender">
+          <Card flush className="divide-y divide-border">
+            {cobros.map((i) => (
+              <Pendiente
+                key={i.id}
+                titulo={i.mesesVencidos.length === 1 ? `${i.nombre}, ${nombreMes(i.mesesVencidos[0]).toLowerCase()}` : `${i.nombre}, ${i.mesesVencidos.length} meses`}
+                detalle={`Te deben ${formatSoles(i.porCobrarVencido)}`}
+                tono="text-warning"
+                href={`/ingresos/${i.id}/cobro`}
+                accion="Cobrar"
+              />
+            ))}
+            {deudas.map((d) => (
+              <Pendiente
+                key={d.id}
+                titulo={d.contraparte}
+                detalle={`${d.tipo === "DEBO" ? "Debes" : "Te debe"} ${formatSoles(d.pendiente)}, ${d.vencida ? "venció" : "vence"} el ${formatFechaCorta(d.fechaLimite)}`}
+                tono={d.vencida ? (d.tipo === "DEBO" ? "text-danger" : "text-warning") : "text-muted"}
+                href={`/deudas/${d.id}?abrir=abono`}
+                accion={d.tipo === "DEBO" ? "Pagar" : "Cobrar"}
+              />
+            ))}
+          </Card>
+        </SeccionInicio>
+      )}
+
+      {visibles
+        .filter((t) => !enCabecera.includes(t))
+        .map((t) => (
+          <div key={t}>{secciones[t]?.()}</div>
+        ))}
+      </div>
+
+      {visibles.length === 0 && (
         <Card className="py-10 text-center">
           <p className="font-medium">Ocultaste todas las tarjetas</p>
           <Link href="/personalizar" className="mt-1 inline-block text-sm text-accent">
             Elegir qué mostrar
           </Link>
         </Card>
-      ) : (
-        // En escritorio, filas de 4 columnas en el orden elegido; la última tarjeta de cada fila se estira.
-        <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-4">
-          {acomodarFilas(visibles).map(({ tarjeta, columnas }) => (
-            <div key={tarjeta} className={cx("min-w-0", SPAN[columnas])}>
-              {tarjetas[tarjeta]()}
-            </div>
-          ))}
-        </div>
       )}
     </div>
   );
 }
 
-const SPAN: Record<number, string> = {
-  1: "lg:col-span-1",
-  2: "lg:col-span-2",
-  3: "lg:col-span-3",
-  4: "lg:col-span-4",
-};
-
-function Encabezado({ titulo, icono, href }: { titulo: string; icono?: ReactNode; href?: string }) {
+function SeccionInicio({ titulo, href, enlace, children }: { titulo: string; href?: string; enlace?: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-9 items-center justify-between gap-3">
-      <p className="font-medium">{titulo}</p>
-      {href ? (
-        <Link href={href} className="flex min-h-11 items-center gap-0.5 text-sm text-accent">
-          Ver todo <ChevronRight className="size-4" aria-hidden />
-        </Link>
-      ) : (
-        icono
-      )}
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-medium">{titulo}</h2>
+        {href && (
+          <Link href={href} className="-my-3 py-3 pl-4 text-sm font-medium text-accent">
+            {enlace}
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Pendiente({ titulo, detalle, tono, href, accion }: { titulo: string; detalle: string; tono: string; href: string; accion: string }) {
+  return (
+    <div className="flex items-center gap-3 py-2.5 pr-3 pl-4">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px]">{titulo}</p>
+        <p className={cx("text-[13px] leading-4", tono)}>{detalle}</p>
+      </div>
+      <Link
+        href={href}
+        aria-label={`${accion}: ${titulo}`}
+        className="flex min-h-11 shrink-0 items-center rounded-xl bg-accent-soft px-4 text-sm font-medium text-accent active:scale-[0.97]"
+      >
+        {accion}
+      </Link>
     </div>
   );
-}
-
-// "RONAL JAMES LLAPAPASCA" → "Ronal": primer nombre con mayúscula inicial.
-function primerNombre(nombre: string) {
-  const primero = nombre.trim().split(/\s+/)[0] ?? "";
-  return primero.charAt(0).toUpperCase() + primero.slice(1).toLowerCase();
-}
-
-type MesSueldo = {
-  anio: number;
-  mes: number;
-  esperado: number;
-  recibido: number;
-  falta: number;
-  vencido: boolean;
-  actual: boolean;
-};
-
-// Los meses del sueldo como en la libreta: lleno = cobrado, mitad = cobrado en parte,
-// vacío = por cobrar (ámbar si el mes ya pasó).
-function FilaMeses({ meses }: { meses: MesSueldo[] }) {
-  return (
-    <div className="flex flex-col gap-3 border-t border-border pt-4">
-      <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${meses.length}, minmax(0, 1fr))` }}>
-        {meses.map((m) => (
-          <li
-            key={`${m.anio}-${m.mes}`}
-            className="flex flex-col items-center gap-2"
-            aria-label={`${nombreMes(m.mes)} ${m.anio}: ${
-              m.falta === 0 ? "cobrado" : m.recibido > 0 ? `cobraste ${formatSoles(m.recibido)}, faltan ${formatSoles(m.falta)}` : `por cobrar ${formatSoles(m.falta)}`
-            }`}
-          >
-            <Marca mes={m} />
-            <span className={cx("text-xs", m.actual ? "font-medium text-foreground" : "text-muted")}>
-              {nombreMes(m.mes).slice(0, 3).toLowerCase()}
-            </span>
-          </li>
-        ))}
-      </ol>
-      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><Marca mes={{ esperado: 1, recibido: 1, falta: 0 }} /> Cobrado</span>
-        <span className="flex items-center gap-1.5"><Marca mes={{ esperado: 1, recibido: 1, falta: 1 }} /> En parte</span>
-        <span className="flex items-center gap-1.5"><Marca mes={{ esperado: 1, recibido: 0, falta: 1, vencido: true }} /> Te deben</span>
-      </p>
-    </div>
-  );
-}
-
-function Marca({ mes }: { mes: Pick<MesSueldo, "esperado" | "recibido" | "falta"> & { vencido?: boolean; actual?: boolean } }) {
-  const base = "inline-block size-3 shrink-0 rounded-full";
-  if (mes.esperado === 0) return <span className={cx(base, "border border-dashed border-muted")} />;
-  if (mes.falta === 0) return <span className={cx(base, "bg-accent")} />;
-  if (mes.recibido > 0) {
-    return (
-      <span
-        className={cx(base, "border-2 border-accent")}
-        style={{ background: "linear-gradient(90deg, var(--accent) 50%, transparent 50%)" }}
-      />
-    );
-  }
-  return (
-    <span
-      className={cx(base, "border-2", mes.vencido ? "border-warning" : mes.actual ? "border-accent" : "border-border")}
-    />
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return <p className="text-sm text-muted">{text}</p>;
 }
 
 function ResumenSkeleton() {

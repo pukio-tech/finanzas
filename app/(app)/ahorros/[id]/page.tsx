@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Pencil, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { BancoLogo } from "@/components/banco-logo";
 import { MovimientoForm } from "@/components/movimiento-form";
+import { ActionBar, botonBarra } from "@/components/action-bar";
+import { MenuAcciones, itemMenu } from "@/components/menu-acciones";
+import { Sheet } from "@/components/sheet";
 import { PageHeader } from "@/components/page-header";
 import { Soles } from "@/components/soles";
 import { Card, cx } from "@/components/ui";
@@ -32,26 +35,67 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
   const totalEntro = entradas.reduce((t, m) => t + Math.round(m.monto * 100), 0) / 100;
   const totalSalio = Math.round((totalEntro - cuenta.saldo) * 100) / 100;
 
+  const eliminar = {
+    action: eliminarCuenta.bind(null, cuenta.id),
+    titulo: "¿Eliminar la cuenta?",
+    message: `Se borra ${cuenta.nombre} con todos sus movimientos. Lo que ya pasaste a tu dinero libre se queda ahí.`,
+  };
+  const pasarALibre = (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" name="aLibre" defaultChecked className="mt-0.5 size-4.5 shrink-0 accent-[var(--accent)]" />
+      <span>
+        Pasarla a mi dinero libre
+        <span className="block text-xs text-muted">Desmárcalo si la gastaste directo desde esta cuenta.</span>
+      </span>
+    </label>
+  );
+
   return (
     <div className="flex flex-col gap-5 pb-6">
       <PageHeader
         title={cuenta.nombre}
         back={{ href: "/ahorros", label: "Ahorros" }}
+        mobileAction={
+          <MenuAcciones titulo={cuenta.nombre} editar={`/ahorros/${cuenta.id}/editar`}>
+            <ConfirmButton {...eliminar} className={`${itemMenu} text-danger`}>
+              <Trash2 className="size-4.5" aria-hidden />
+              Eliminar cuenta
+            </ConfirmButton>
+          </MenuAcciones>
+        }
         subtitle="Va aparte: no se suma a tu sueldo ni a tu dinero libre"
-        action={
-          <Link
-            href={`/ahorros/${cuenta.id}/editar`}
-            aria-label="Editar cuenta"
-            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface text-muted"
-          >
-            <Pencil className="size-4.5" aria-hidden />
-          </Link>
+        barra={
+      <ActionBar>
+        {cuenta.saldo > 0 && (
+          <Sheet titulo={`Sacar de ${cuenta.nombre}`} boton="Sacar" className={botonBarra.secondary}>
+            <MovimientoForm
+              action={agregarSalida.bind(null, cuenta.id)}
+              boton="Registrar salida"
+              hoy={hoy}
+              notaEjemplo="Para la universidad"
+              atajos={[{ label: `Todo, ${formatSoles(cuenta.saldo)}`, valor: cuenta.saldo }]}
+              efectos={[{ label: "Quedaría en la cuenta", base: cuenta.saldo, signo: -1 }]}
+            >
+              {pasarALibre}
+            </MovimientoForm>
+          </Sheet>
+        )}
+        <Sheet titulo={`Entró a ${cuenta.nombre}`} boton="Agregar plata" className={botonBarra.primary} abrir="entrada">
+          <MovimientoForm
+            action={agregarEntrada.bind(null, cuenta.id)}
+            boton="Agregar"
+            notaEjemplo="Pago de la semana"
+            hoy={hoy}
+            efectos={[{ label: "Tendrías en la cuenta", base: cuenta.saldo, signo: 1 }]}
+          />
+        </Sheet>
+      </ActionBar>
         }
       />
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
         <div className="flex flex-col gap-5">
-          <Card className="flex flex-col gap-3">
+          <div className="flex flex-col gap-3">
             <Link href={`/ahorros/${cuenta.id}/editar`} className="flex w-fit items-center gap-2.5">
               <BancoLogo banco={cuenta.banco} className="size-8" />
               <span className={cx("text-sm", esBanco(cuenta.banco) ? "font-medium" : "text-accent")}>
@@ -60,7 +104,7 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
             </Link>
             <div>
               <p className="text-sm text-muted">Tienes</p>
-              <p className="text-[32px] leading-tight font-medium tracking-tight">
+              <p className="text-[40px] leading-12 font-medium tracking-tight">
                 <Soles value={cuenta.saldo} />
               </p>
             </div>
@@ -82,35 +126,7 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
                 </>
               )}
             </dl>
-          </Card>
-
-          <MovimientoForm
-            action={agregarEntrada.bind(null, cuenta.id)}
-            titulo="Me llegó plata"
-            boton="Agregar"
-            ayuda="El monto que sea, cuando te llegue."
-            notaEjemplo="Pago de la semana"
-            hoy={hoy}
-          />
-
-          {cuenta.saldo > 0 && (
-            <MovimientoForm
-              action={agregarSalida.bind(null, cuenta.id)}
-              titulo="Saqué plata"
-              boton="Registrar salida"
-              hoy={hoy}
-              montoSugerido={cuenta.saldo}
-              notaEjemplo="Para la universidad"
-            >
-              <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-                <input type="checkbox" name="aLibre" defaultChecked className="mt-0.5 size-4.5 shrink-0 accent-[var(--accent)]" />
-                <span>
-                  Pasarla a mi dinero libre
-                  <span className="block text-xs text-muted">Desmárcalo si la gastaste directo desde esta cuenta.</span>
-                </span>
-              </label>
-            </MovimientoForm>
-          )}
+          </div>
         </div>
 
         <div className="flex flex-col gap-5">
@@ -152,16 +168,6 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
               })}
             </Card>
           </section>
-
-          <ConfirmButton
-            action={eliminarCuenta.bind(null, cuenta.id)}
-            titulo="¿Eliminar la cuenta?"
-            message={`Se borra ${cuenta.nombre} con todos sus movimientos. Lo que ya pasaste a tu dinero libre se queda ahí.`}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-border bg-surface text-sm font-medium text-danger"
-          >
-            <Trash2 className="size-4" aria-hidden />
-            Eliminar cuenta
-          </ConfirmButton>
         </div>
       </div>
     </div>

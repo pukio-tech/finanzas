@@ -2,10 +2,13 @@ import { Soles } from "@/components/soles";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
-import { Pencil, Receipt, Trash2 } from "lucide-react";
+import { Receipt, Trash2 } from "lucide-react";
 import { ConfirmButton } from "@/components/confirm-button";
 import { MovimientoForm } from "@/components/movimiento-form";
-import { PageHeader } from "@/components/page-header";
+import { ActionBar, botonBarra } from "@/components/action-bar";
+import { MenuAcciones, itemMenu } from "@/components/menu-acciones";
+import { Sheet } from "@/components/sheet";
+import { Cifra, PageHeader } from "@/components/page-header";
 import { Card, ProgressBar, cx } from "@/components/ui";
 import { getDeuda } from "@/lib/data";
 import { hoyISO, isoDesdeFecha } from "@/lib/fechas";
@@ -36,106 +39,133 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
     ...deuda.aumentos.map((a) => ({ ...a, pago: null, clase: "aumento" as const })),
   ].sort((a, b) => b.fecha.getTime() - a.fecha.getTime());
 
+  const eliminar = {
+    action: eliminarDeuda.bind(null, deuda.id),
+    titulo: "¿Eliminar la deuda?",
+    message: `Se borra la deuda con ${deuda.contraparte} con sus abonos y aumentos. Tu dinero libre no cambia y los pagos vinculados se conservan.`,
+  };
+  const avisoVoucher = debo && deuda.pendiente > 0 && (
+    <p className="px-1 text-xs text-muted">
+      ¿Quieres guardar el voucher? Regístralo como{" "}
+      <Link href="/pagos/nuevo" className="text-accent">
+        pago realizado
+      </Link>{" "}
+      y vincúlalo a esta deuda.
+    </p>
+  );
+  const prestamo = (
+    <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
+      <input type="checkbox" name="movioLibre" className="mt-0.5 size-4.5 shrink-0 accent-[var(--accent)]" />
+      <span>
+        {debo ? "Me prestaron esa plata" : "Le presté esa plata"}
+        <span className="block text-xs text-muted">
+          {debo
+            ? "Márcalo si te dieron dinero: entra a tu dinero libre. Si solo debes más (algo fiado), déjalo sin marcar."
+            : "Márcalo si le diste dinero: sale de tu dinero libre. Si solo te debe más (un servicio), déjalo sin marcar."}
+        </span>
+      </span>
+    </label>
+  );
+
   return (
     <div className="flex flex-col gap-5 pb-6">
       <PageHeader
         title={deuda.contraparte}
         back={{ href: "/deudas", label: "Deudas" }}
         subtitle={debo ? "Le debes" : "Te debe"}
-        action={
-          <Link
-            href={`/deudas/${deuda.id}/editar`}
-            aria-label="Editar deuda"
-            className="flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-border bg-surface text-muted"
+        mobileAction={
+          <MenuAcciones titulo={deuda.contraparte} editar={`/deudas/${deuda.id}/editar`}>
+            <ConfirmButton {...eliminar} className={`${itemMenu} text-danger`}>
+              <Trash2 className="size-4.5" aria-hidden />
+              Eliminar deuda
+            </ConfirmButton>
+          </MenuAcciones>
+        }
+        barra={
+      <ActionBar>
+        <Sheet
+          titulo={debo ? `Le debo más a ${deuda.contraparte}` : `${deuda.contraparte} me debe más`}
+          boton={debo ? "Debo más" : "Me debe más"}
+          className={deuda.pendiente > 0 ? botonBarra.secondary : botonBarra.primary}
+        >
+          <MovimientoForm
+            action={agregarAumento.bind(null, deuda.id)}
+            boton="Sumar a la deuda"
+            notaEjemplo={debo ? "Compra fiada" : "Planchado"}
+            hoy={hoy}
+            efectos={[{ label: debo ? "Le quedarías debiendo" : "Te quedaría debiendo", base: deuda.pendiente, signo: 1 }]}
           >
-            <Pencil className="size-4.5" aria-hidden />
-          </Link>
+            {prestamo}
+          </MovimientoForm>
+        </Sheet>
+        {deuda.pendiente > 0 && (
+          <Sheet
+            titulo={debo ? `Pagar a ${deuda.contraparte}` : `${deuda.contraparte} me pagó`}
+            boton={debo ? "Pagar" : "Me pagó"}
+            className={botonBarra.primary}
+            abrir="abono"
+          >
+            <MovimientoForm
+              action={agregarAbono.bind(null, deuda.id)}
+              boton={debo ? "Guardar pago" : "Guardar abono"}
+              notaEjemplo="Por Yape"
+              hoy={hoy}
+              atajos={[{ label: `Todo, ${formatSoles(deuda.pendiente)}`, valor: deuda.pendiente }]}
+              efectos={[
+                { label: debo ? "Le quedarías debiendo" : "Te quedaría debiendo", base: deuda.pendiente, signo: -1, minimo: 0 },
+                { label: "Tu dinero libre quedaría en", base: deuda.libre, signo: debo ? -1 : 1 },
+              ]}
+            >
+              {avisoVoucher}
+            </MovimientoForm>
+          </Sheet>
+        )}
+      </ActionBar>
         }
       />
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2 lg:gap-8">
         <div className="flex flex-col gap-5">
-          <Card className="flex flex-col gap-4">
-            <div>
-              <p className="text-sm text-muted">{deuda.pendiente > 0 ? "Pendiente" : "Saldada"}</p>
-              <p className={cx("text-[32px] leading-tight font-medium tracking-tight", deuda.pendiente === 0 && "text-success")}>
-                <Soles value={deuda.pendiente} />
-              </p>
-            </div>
+          <div className="flex flex-col gap-3">
+            <Cifra
+              label={deuda.pendiente === 0 ? "Saldada" : debo ? "Le debes" : "Te debe"}
+              className={deuda.pendiente === 0 ? "text-success" : undefined}
+            >
+              <Soles value={deuda.pendiente} />
+            </Cifra>
             <ProgressBar value={deuda.monto > 0 ? (deuda.abonado / deuda.monto) * 100 : 0} />
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <p className="flex justify-between gap-3 text-sm text-muted">
+              <span>{debo ? "Pagaste" : "Te devolvió"} <Soles value={deuda.abonado} /></span>
+              <span>de <Soles value={deuda.monto} /></span>
+            </p>
+          </div>
+          <Card flush>
+            <dl className="divide-y divide-border text-[15px] [&>div]:flex [&>div]:justify-between [&>div]:gap-4 [&>div]:px-4 [&>div]:py-3">
+              {deuda.fechaLimite && (
+                <div>
+                  <dt className="text-muted">Pagar hasta</dt>
+                  <dd className={cx(vencida && "font-medium text-danger")}>{formatFecha(deuda.fechaLimite)}{vencida && " (vencida)"}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-muted">Desde</dt>
+                <dd>{formatFecha(deuda.fecha)}</dd>
+              </div>
               {aumentado > 0 && (
-                <>
+                <div>
                   <dt className="text-muted">Monto inicial</dt>
                   <dd><Soles value={deuda.montoInicial} /></dd>
-                  <dt className="text-muted">Se sumó</dt>
-                  <dd>+ {formatSoles(aumentado)}</dd>
-                </>
-              )}
-              <dt className="text-muted">Monto total</dt>
-              <dd><Soles value={deuda.monto} /></dd>
-              <dt className="text-muted">{debo ? "Pagado" : "Te devolvió"}</dt>
-              <dd><Soles value={deuda.abonado} /></dd>
-              <dt className="text-muted">Desde</dt>
-              <dd>{formatFecha(deuda.fecha)}</dd>
-              {deuda.fechaLimite && (
-                <>
-                  <dt className="text-muted">Pagar hasta</dt>
-                  <dd className={cx(vencida && "font-medium text-danger")}>
-                    {formatFecha(deuda.fechaLimite)}
-                    {vencida && " (vencida)"}
-                  </dd>
-                </>
+                </div>
               )}
               {deuda.descripcion && (
-                <>
-                  <dt className="text-muted">Detalle</dt>
-                  <dd>{deuda.descripcion}</dd>
-                </>
+                <div>
+                  <dt className="shrink-0 text-muted">Detalle</dt>
+                  <dd className="min-w-0 text-right break-words">{deuda.descripcion}</dd>
+                </div>
               )}
             </dl>
           </Card>
 
-          {deuda.pendiente > 0 && (
-            <MovimientoForm
-              action={agregarAbono.bind(null, deuda.id)}
-              titulo={debo ? "Registrar lo que pagaste" : "Registrar lo que te devolvió"}
-              boton="Agregar abono"
-              ayuda={debo ? "Se descuenta de tu dinero libre." : "Se suma a tu dinero libre."}
-              hoy={hoy}
-              montoSugerido={deuda.pendiente}
-            />
-          )}
-          {debo && deuda.pendiente > 0 && (
-            <p className="-mt-2 px-1 text-xs text-muted">
-              ¿Quieres guardar el voucher? Regístralo como{" "}
-              <Link href="/pagos/nuevo" className="text-accent">
-                pago realizado
-              </Link>{" "}
-              y vincúlalo a esta deuda.
-            </p>
-          )}
-
-          <MovimientoForm
-            action={agregarAumento.bind(null, deuda.id)}
-            titulo={debo ? "Debo más" : "Me debe más"}
-            boton="Sumar a la deuda"
-            ayuda={debo ? "Aumenta lo que debes." : "Aumenta lo que te debe."}
-            notaEjemplo={debo ? "Compra fiada" : "Planchado"}
-            hoy={hoy}
-          >
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm">
-              <input type="checkbox" name="movioLibre" className="mt-0.5 size-4.5 shrink-0 accent-[var(--accent)]" />
-              <span>
-                {debo ? "Me prestaron esa plata" : "Le presté esa plata"}
-                <span className="block text-xs text-muted">
-                  {debo
-                    ? "Márcalo si te dieron dinero: entra a tu dinero libre. Si solo debes más (algo fiado), déjalo sin marcar."
-                    : "Márcalo si le diste dinero: sale de tu dinero libre. Si solo te debe más (un servicio), déjalo sin marcar."}
-                </span>
-              </span>
-            </label>
-          </MovimientoForm>
         </div>
         <div className="flex flex-col gap-5">
           <section className="flex flex-col gap-3">
@@ -188,16 +218,6 @@ async function Detalle({ params }: { params: Promise<{ id: string }> }) {
               ))}
             </Card>
           </section>
-
-          <ConfirmButton
-            action={eliminarDeuda.bind(null, deuda.id)}
-            titulo="¿Eliminar la deuda?"
-            message={`Se borra la deuda con ${deuda.contraparte} con sus abonos y aumentos. Tu dinero libre no cambia y los pagos vinculados se conservan.`}
-            className="flex min-h-12 items-center justify-center gap-2 rounded-[10px] border border-border bg-surface text-sm font-medium text-danger"
-          >
-            <Trash2 className="size-4" aria-hidden />
-            Eliminar deuda
-          </ConfirmButton>
         </div>
       </div>
     </div>
